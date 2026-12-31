@@ -136,10 +136,14 @@ const Games = (() => {
     const H = low(R[at]), col = f => H.findIndex(f), club = [col(c => /^club ?(type|name)?$/.test(c)), col(c => /club/.test(c) && !/speed|path|face|angle|brand|model|data/.test(c))].find(i => i >= 0) ?? -1;
     const carry = [col(c => /^carry( distance)?\b/.test(c) && !/dev|side|time|angle/.test(c)), col(c => /carry/.test(c) && !/dev|side|time|angle/.test(c))].find(i => i >= 0) ?? -1;
     if (club < 0 || carry < 0) return null;
-    const unit = (H[carry] + ' ' + (R[at + 1]?.[carry] || '')).toLowerCase(), k = /\(m\)|\[m\]|met(er|re)s?\b|\bm\b/.test(unit) ? 1.09361 : 1, by = {}; let skipped = 0;
-    for (const r of R.slice(at + 1)) { const v = parseFloat(String(r[carry] ?? '').replace(/,/g, '')), c = clubName(r[club] ?? ''); if (!(v > 5)) continue; if (!c) { skipped++; continue; } (by[c] ??= []).push(v * k); }
+    const unit = (H[carry] + ' ' + (R[at + 1]?.[carry] || '')).toLowerCase(), k = /\(m\)|\[m\]|met(er|re)s?\b|\bm\b/.test(unit) ? 1.09361 : 1, by = {}, off = {}; let skipped = 0;
+    // How far left (minus) or right (plus) it finished: "12.3 L", "R 4", "-12.3"
+    const side = [col(c => /^(side carry|carry side|carry deviation( distance)?|carry offline|offline carry)\b/.test(c) && !/angle/.test(c)), col(c => /^(offline|lateral|side|side distance|side total|total side|total deviation( distance)?|deviation( distance)?)\b/.test(c) && !/spin|angle|speed/.test(c))].find(i => i >= 0) ?? -1;
+    const su = side < 0 ? '' : (H[side] + ' ' + (/\d/.test(R[at + 1]?.[side] || '') ? '' : R[at + 1]?.[side] || '')).toLowerCase(), sk = /\(m\)|\[m\]|met(er|re)s?\b|\bm\b/.test(su) ? 1.09361 : /\bft\b|feet/.test(su) ? 1 / 3 : 1;
+    const lr = x => { const t = String(x ?? '').replace(/−/g, '-').toUpperCase(), n = parseFloat((t.match(/-?\d+(\.\d+)?/) || [])[0]); if (!isFinite(n)) return null; return (/\bL(EFT)?\b|\dL/.test(t) ? -Math.abs(n) : /\bR(IGHT)?\b|\dR/.test(t) ? Math.abs(n) : n) * sk; };
+    for (const r of R.slice(at + 1)) { const v = parseFloat(String(r[carry] ?? '').replace(/,/g, '')), c = clubName(r[club] ?? ''); if (!(v > 5)) continue; if (!c) { skipped++; continue; } (by[c] ??= []).push(v * k); (off[c] ??= []).push(side < 0 ? null : lr(r[side])); }
     const med = a => { a = a.slice().sort((x, y) => x - y); const m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; }, clubs = {};
-    for (const [c, a] of Object.entries(by)) { const m = med(a), good = a.filter(v => v > m * .7 && v < m * 1.3), s = good.slice().sort((x, y) => x - y); clubs[c] = { n: a.length, carry: Math.round(med(good)), lo: Math.round(s[Math.floor(s.length * .1)]), hi: Math.round(s[Math.ceil(s.length * .9) - 1]) }; }
+    for (const [c, a] of Object.entries(by)) { const m = med(a), good = a.filter(v => v > m * .7 && v < m * 1.3), s = good.slice().sort((x, y) => x - y); clubs[c] = { n: a.length, carry: Math.round(med(good)), lo: Math.round(s[Math.floor(s.length * .1)]), hi: Math.round(s[Math.ceil(s.length * .9) - 1]) }; const d = off[c].filter((x, i) => x != null && a[i] > m * .7 && a[i] < m * 1.3); if (d.length > 2) { const mid = med(d); clubs[c].side = Math.round(mid) || 0; clubs[c].wide = Math.round(med(d.map(x => Math.abs(x - mid))) * 1.5); } }
     return Object.keys(clubs).length ? { clubs, skipped } : null;
   };
 
