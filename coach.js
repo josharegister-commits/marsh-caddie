@@ -58,6 +58,42 @@ const Coach = (() => {
   const goal = (first, base, of = 10) => first == null ? null : Math.min(of, Math.max(first + 1, Math.min(first + Math.ceil(of / 5), Math.max(base, first + 1))));
   // ---------- Wedges: which swing covers this distance. card = { PW: { h, q, f } } in yards of carry
   const wedge = (card, yd) => { const a = []; for (const [c, v] of Object.entries(card || {})) for (const k of ['h', 'q', 'f']) if (+v[k] > 0) a.push({ c, k, y: +v[k] }); if (!a.length || yd > Math.max(...a.map(x => x.y)) + 6) return null; return a.sort((x, y) => Math.abs(x.y - yd) - Math.abs(y.y - yd))[0]; };
-  return { putt, from, hole, expect, summary, NAME, kidStart, kidPar, goal, wedge };
+  // ---------- Tempo from body points. F = [{ t seconds, p: [{x, y}] }] in pixels, 33 MediaPipe points
+  const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }), gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const swing = F => {
+    F = F.filter(f => f.p); if (F.length < 20) return null;
+    const med = a => a.slice().sort((x, y) => x - y)[a.length >> 1], torso = f => gap(mid(f.p[11], f.p[12]), mid(f.p[23], f.p[24])), T = med(F.map(torso)); if (!(T > 0)) return null;
+    // Hands in body lengths, smoothed over three frames so one bad reading can't move the result
+    const raw = F.map(f => mid(f.p[15], f.p[16])), H = raw.map((_, i) => { const w = raw.slice(Math.max(0, i - 1), i + 2); return { x: med(w.map(q => q.x)) / T, y: med(w.map(q => q.y)) / T }; }), t = F.map(f => f.t), n = H.length;
+    const v = H.map((_, i) => { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1); return gap(H[a], H[b]) / (t[b] - t[a] || 1); });
+    const tall = i => mid(F[i].p[11], F[i].p[12]).y / T; // shoulder height
+    // Each time the hands come down fast from shoulder height is a possible downswing. The fastest one is the swing
+    let best = null;
+    for (let i = 1; i < n - 1; i++) {
+      if (H[i].y > tall(i) + .35) continue; // hands not up
+      if (H[i].y > Math.min(H[i - 1].y, H[i + 1].y) + 1e-9) continue; // not the highest point nearby
+      let j = i; while (j < n - 1 && t[j] - t[i] < 2.5 && H[j].y < tall(j) + .75) j++;
+      if (H[j].y < tall(j) + .75) continue;
+      const drop = (H[j].y - H[i].y) / (t[j] - t[i] || 1); if (!best || drop > best.drop) best = { i, j, drop };
+    }
+    if (!best) return null;
+    // First guess at impact, only to learn how fast this clip runs
+    const low = a => { let h = a; for (let i = a + 1; i < n && t[i] - t[a] < 2.5; i++) { if (H[i].y > H[h].y) h = i; if (H[h].y > tall(h) + .75 && H[i].y < H[h].y - .3) break; } return h; };
+    let top = best.i, hit = low(top); const D = t[hit] - t[top], pace = gap(H[hit], H[top]) / (D || 1), later = (i, d) => { let k = i; while (k < n - 1 && t[k] < t[i] + d - 1e-6) k++; return k; };
+    // Start: the last moment before the top when the hands were low and about to stay nearly still for a quarter of a downswing
+    let go = -1; for (let i = top; i >= 0; i--) { if (H[i].y < tall(i) + .75) continue; const k = later(i, D / 4); if (gap(H[i], H[k]) / (t[k] - t[i] || 1) < pace * .12) { go = i; break; } }
+    if (go < 0) return null; const set = H[go];
+    // Top: the hands' turning point, the slowest moment while they are up high
+    let hi = Math.min(...H.slice(go, best.j).map(q => q.y)), c = []; for (let i = go; i < best.j; i++) if (H[i].y < hi + .2) c.push(i); top = c.reduce((a, b) => H[b].y < H[a].y - 1e-9 ? b : a); top = c.filter(i => i >= top).reduce((a, b) => v[b] < v[a] * .8 ? b : a, top);
+    // Impact: the hands are lowest on the way through. Take the middle of that low stretch
+    hit = low(top); { let u = hit, w = hit; while (u > top && raw[u - 1].y / T > H[hit].y - .05) u--; while (w < n - 1 && raw[w + 1].y / T > H[hit].y - .05) w++; hit = Math.round((u + w) / 2); }
+    if (gap(H[hit], set) > .8 || top <= go) return null;
+    const back = t[top] - t[go], down = t[hit] - t[top], tilt = i => { const a = mid(F[i].p[11], F[i].p[12]), b = mid(F[i].p[23], F[i].p[24]); return Math.atan2(Math.abs(a.x - b.x), b.y - a.y) * 180 / Math.PI; }, avgTilt = i => med([i - 1, i, i + 1].filter(k => k >= 0 && k < n).map(tilt));
+    if (!(down > 0) || back / down > 8 || back / down < .8) return null;
+    let head = 0; for (let i = go; i <= hit; i++) head = Math.max(head, gap(F[i].p[0], F[go].p[0]) / T);
+    const step = med(t.slice(1).map((q, i) => q - t[i])); // one frame either way is the best this can do
+    return { start: t[go], top: t[top], impact: t[hit], back, down, ratio: back / down, lo: Math.max(0, back - step) / (down + step) * .85, hi: (back + step) / Math.max(step / 2, down - step) * 1.15, tilt: [avgTilt(go), avgTilt(hit)], head };
+  };
+  return { swing, putt, from, hole, expect, summary, NAME, kidStart, kidPar, goal, wedge };
 })();
 if (typeof module !== 'undefined') module.exports = Coach;
