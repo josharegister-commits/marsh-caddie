@@ -50,6 +50,10 @@ select{min-height:46px;-webkit-appearance:none;appearance:none;padding-right:30p
 tr.sum td{background:var(--soft)}.wide{width:100%;text-align:left;padding:9px 12px}.wide small{display:block;font-weight:500;font-size:14px}
 .nines table{table-layout:fixed;margin-bottom:10px}.nines td,.nines th{padding:6px 0;font-size:14px}.nines td:first-child,.nines th:first-child{width:19%;text-align:left;overflow:hidden;font-size:13px}
 #sent{position:fixed;inset:0;z-index:12;background:var(--paper);overflow:auto;padding:calc(12px + env(safe-area-inset-top)) 16px 30px}#sent>div{max-width:560px;margin:auto}
+/* Stats and practice */
+.num{grid-template-columns:repeat(4,1fr)}.week{background:var(--soft);border-radius:14px;padding:10px 14px 12px;margin-top:8px}.week h2{margin-top:0}.week .wide{background:var(--paper)}
+.sg li{display:grid;grid-template-columns:1fr 34% 48px}.sg i{position:relative;height:14px;background:linear-gradient(var(--mid),var(--mid)) center/2px 100% no-repeat}.sg u{position:absolute;top:0;bottom:0;background:#5c8f6f;border-radius:3px}.sg .low u{background:var(--flag)}.sg b{text-align:right}
+.wt td{border:0;padding:4px}.wt input{text-align:center}
 /* Home and the other full screens */
 #home{padding:0 8px;display:grid;place-items:center}#pacts{display:none;grid-template-columns:1.4fr 1fr;gap:7px;padding:7px 8px calc(7px + env(safe-area-inset-bottom));background:var(--deep);flex:none}#pacts button{min-height:50px}#pacts button:not(.go){background:#2d4637;color:#fff}
 [data-ui=plan] #acts{display:none}[data-ui=plan] #pacts{display:grid}[data-ui=plan] #gps{opacity:1;color:inherit}
