@@ -6,14 +6,15 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Marsh Caddie"><meta name="theme-color" content="#12291c">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="app.css"></head><body>
-<header><button id="prev" aria-label="Previous hole">‹</button><button id="title" aria-label="Choose a hole"></button><button id="next" aria-label="Next hole">›</button></header>
+<link rel="stylesheet" href="app.css"></head><body data-ui="page">
+<header id="bar"><button id="home" aria-label="Home"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg></button><button id="prev" aria-label="Previous hole">‹</button><button id="title" aria-label="Choose a hole"></button><button id="next" aria-label="Next hole">›</button></header>
 <main>
 <section id="stage"><canvas id="map" aria-label="Hole map. Tap for a target, drag to move, pinch to zoom, press and hold to flag a mistake."></canvas>
 <button id="gps"></button><div id="wind" hidden></div><div id="tip" role="status" hidden></div>
 <div id="tools"><button id="fHole">Hole</button><button id="fGreen">Green</button><button id="fLayer">Photo</button><button id="f3d">3D</button></div></section>
 <section id="yards" aria-live="off"></section>
 <nav id="acts"><button id="aShot" class="go">Mark shot</button><button id="aGreen">On green</button><button id="aScore">Score</button><button id="aMore">More</button></nav>
+<nav id="pacts"><button id="pPlan" class="go">Hole plan</button><button id="pCourse">All holes</button></nav>
 <section id="panel" aria-label="Details"><div id="tabs" role="tablist"></div><div id="body"></div></section>
 </main>
 <div id="over" hidden><button id="oClose">Close 3D</button></div>
